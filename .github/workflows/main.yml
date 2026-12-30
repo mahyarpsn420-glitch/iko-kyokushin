@@ -1,4 +1,4 @@
- name: Build IKO KYOKUSHIN APK
+name: Build IKO KYOKUSHIN APK
 
 on:
   workflow_dispatch:
@@ -8,13 +8,14 @@ on:
 
 jobs:
   build:
+    name: Build Android APK
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Java 17
+      - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -23,65 +24,17 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
         with:
-          cmdline-tools: latest
-          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+          packages: |
+            platform-tools
+            platforms;android-35
+            build-tools;35.0.0
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-
-      - name: Find and extract Android project
-        run: |
-          ZIP_FILE=$(find . -maxdepth 4 -type f -iname 'android-app.zip' -print -quit)
-
-          if [ -z "$ZIP_FILE" ]; then
-            ZIP_FILE=$(find . -type f -iname '*.zip' ! -path './.git/*' ! -path '*/gradle/wrapper/*' -print -quit)
-          fi
-
-          mkdir -p "$GITHUB_WORKSPACE/project"
-
-          if [ -n "$ZIP_FILE" ]; then
-            echo "Found ZIP: $ZIP_FILE"
-            unzip -q "$ZIP_FILE" -d "$GITHUB_WORKSPACE/project"
-          else
-            echo "No project ZIP found. Using repository files."
-            cp -R . "$GITHUB_WORKSPACE/project/"
-          fi
-
-      - name: Locate Android project
-        run: |
-          SETTINGS=$(find "$GITHUB_WORKSPACE/project" -type f \( -name 'settings.gradle' -o -name 'settings.gradle.kts' \) -print -quit)
-
-          if [ -z "$SETTINGS" ]; then
-            echo "ERROR: Android project settings file not found."
-            exit 1
-          fi
-
-          PROJECT_DIR=$(dirname "$SETTINGS")
-          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          echo "Project found at: $PROJECT_DIR"
-
-      - name: Build Debug APK
-        run: |
-          cd "$PROJECT_DIR"
-          gradle --no-daemon assembleDebug
-
-      - name: Prepare APK
-        run: |
-          APK=$(find "$PROJECT_DIR" -type f -path '*/build/outputs/apk/debug/*.apk' -print -quit)
-
-          if [ -z "$APK" ]; then
-            echo "ERROR: APK file was not generated."
-            exit 1
-          fi
-
-          cp "$APK" "$GITHUB_WORKSPACE/IKO-KYOKUSHIN.apk"
-          echo "APK successfully prepared."
+      - name: Build APK
+        run: gradle --no-daemon assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: IKO-KYOKUSHIN-APK
-          path: IKO-KYOKUSHIN.apk
+          path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
